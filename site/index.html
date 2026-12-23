@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline';
+  style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; object-src 'none'; base-uri 'self';">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="rating" content="adult">
+<title>Booboink: Boobies Boink Simulator</title>
+<meta name="description" content="An interactive 3D browser jiggle physics simulator with WebGL 2, damped springs, and shader looks.">
+<meta property="og:title" content="Booboink: Boobies Boink Simulator">
+<meta property="og:description" content="An interactive 3D browser jiggle physics simulator with WebGL 2, damped springs, and shader looks.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:,">
+<style>
+  /* Dark dusty pink with a soft light on the wall behind the bust and a vignette toward the corners. */
+  :root { --backdrop: radial-gradient(ellipse 78% 72% at 50% 46%, transparent 38%, #180b14bb 100%),
+                      radial-gradient(ellipse 72% 54% at 65% 40%, #b28483 0%, transparent 78%),
+                      linear-gradient(155deg, #754a56, #52333f 55%, #301e2a); }
+  html, body { margin: 0; height: 100%; overflow: hidden; touch-action: none; }
+  /* Every size of the interface below is in rem. One rem is 16 px on a phone and grows with the window, up to
+     twice that, so the chips and tags stay readable on a desktop screen. */
+  html { font-size: clamp(16px, 2.2vmin, 32px); }
+  body { background: var(--backdrop); }
+  body.filtered { background: radial-gradient(ellipse 76% 62% at 52% 46%, var(--glow), #090b19 90%); }
+  canvas { display: block; width: 100%; height: 100%; }
+  /* The loading bar: a thin white line in the middle that fills as the model arrives, then fades away. */
+  #loading { position: fixed; left: 50%; top: 50%; width: 10rem; height: 0.25rem; margin: -0.125rem 0 0 -5rem;
+             overflow: hidden; border-radius: 999px; background: #ffffff2e; pointer-events: none;
+             transition: opacity 0.4s; }
+  #loading div { width: 0; height: 100%; border-radius: 999px; background: #ffffffe0; transition: width 0.2s; }
+  #loading.done { opacity: 0; }
+  #hint { position: fixed; left: 10rem; right: 10rem; bottom: 0.75rem; min-height: 1.875rem;
+          display: grid; align-items: center; text-align: center; text-wrap: balance; color: #a99bb8;
+          font: 0.8125rem system-ui, sans-serif; pointer-events: none; transition: opacity 1s; }
+  @media (max-width: 30rem) { #hint { left: 0.75rem; right: 0.75rem; bottom: 3rem; } }
+  .chip { padding: 0.375rem 0.75rem; border: 0; border-radius: 999px; background: #ffffff1c; color: #b9aec6;
+          font: 0.8125rem system-ui, sans-serif; }
+  #name { position: fixed; top: 0.75rem; left: 0.75rem; pointer-events: none; }
+  #look { position: fixed; top: 3.125rem; left: 0.75rem; }
+  #look:disabled { visibility: hidden; }
+  #size-control { position: fixed; top: 5.5rem; left: 0.75rem; display: flex; align-items: center; gap: 0.5rem;
+                  touch-action: pan-x; user-select: none; }
+  #size-control span { font-variant-numeric: tabular-nums; min-width: 2.5rem; text-align: right; color: #e6dcea; }
+  #size { width: 5.5rem; height: 1.125rem; margin: 0; appearance: none; -webkit-appearance: none; background: transparent;
+          cursor: pointer; touch-action: pan-x; }
+  #size::-webkit-slider-runnable-track { height: 0.25rem; border-radius: 999px; background: #ffffff33; }
+  #size::-webkit-slider-thumb { -webkit-appearance: none; width: 0.875rem; height: 0.875rem; margin-top: -0.3125rem;
+                                border-radius: 999px; border: 0; background: #f0c4d4;
+                                box-shadow: 0 1px 4px #180b1488; }
+  #size::-moz-range-track { height: 0.25rem; border-radius: 999px; background: #ffffff33; }
+  #size::-moz-range-thumb { width: 0.875rem; height: 0.875rem; border-radius: 999px; border: 0; background: #f0c4d4;
+                            box-shadow: 0 1px 4px #180b1488; }
+  /* The counters: tabs of the card's glass that stick out of the right edge, wider than they show so they can
+     pop out further when their number rises. */
+  .tag { position: fixed; right: -0.75rem; padding: 0.5625rem 1.75rem 0.5625rem 1rem; border: 1px solid #ffffff2e;
+         border-radius: 1rem 0 0 1rem; background: #2a1420a6; color: #b9aec6; pointer-events: none;
+         font: 600 0.6875rem system-ui, sans-serif; letter-spacing: 0.08em; text-transform: uppercase;
+         text-align: right; }
+  .tag b { display: block; color: #e6dcea; font-size: 1.375rem; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+  #boinks { top: 3.625rem; }
+  #jiggles { top: 7.875rem; }
+  #corner { position: fixed; top: 0.75rem; right: 0.75rem; display: flex; gap: 0.5rem; }
+  #fps { pointer-events: none; font-variant-numeric: tabular-nums; }
+  @media (max-width: 22rem) { .chip { padding-inline: 0.375rem; } }
+  #links { position: fixed; left: 0.75rem; bottom: 0.75rem; display: flex; gap: 0.5rem; }
+  #github { text-decoration: none; }
+  /* The dialog is the blurred surround; #sheet is the card in it. */
+  #card { box-sizing: border-box; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0;
+          padding: 1rem; border: 0; overflow-y: auto; background: #18091259;
+          -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+  #card[open] { display: flex; }
+  #card::backdrop { background: none; }
+  #sheet { box-sizing: border-box; width: 100%; max-width: 27em; margin: auto; padding: 1.125rem 1.375rem 0.875rem;
+           border: 1px solid #ffffff2e; border-radius: 1.25rem; outline: 0; background: #2a1420a6; color: #e6dcea;
+           font: 0.875rem/1.5 system-ui, sans-serif; }
+  #sheet h1 { margin: 0 0 0.375rem; font-size: 1.125rem; font-weight: 600; }
+  #sheet h2 { margin: 0.875rem 0 0.375rem; color: #b9aec6; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.08em;
+              text-transform: uppercase; }
+  #sheet p { margin: 0 0 0.5rem; }
+  #sheet a { color: #f0c4d4; }
+  #sheet form { display: flex; justify-content: space-between; align-items: center; margin: 0.75rem 0 0;
+                color: #a99bb8; font-size: 0.8125rem; }
+  #zoom { position: fixed; right: 0.75rem; bottom: 0.75rem; display: flex; gap: 0.5rem; }
+  #zoom .chip { width: 2.5rem; font-size: 1.125rem; line-height: 1; padding: 0.5rem 0; }
+  #sound svg { display: block; width: 1.125rem; height: 1.125rem; margin: auto; }
+  #sound[aria-pressed="false"] .waves, #sound[aria-pressed="true"] .mute { display: none; }
+  /* Rotate takes the place of Full screen: a page can only turn itself while it is full screen. */
+  :fullscreen #full, #rotate { display: none; }
+  :fullscreen #rotate:not([hidden]) { display: inline-block; }
+</style>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/build/three.module.js",
+               "three/addons/": "./vendor/three/examples/jsm/" } }
+</script>
+</head>
+<body>
+<div id="loading"><div></div></div>
+<div id="name" class="chip">Boobies Boink Simulator</div>
+<button id="look" class="chip" disabled><span aria-live="polite">Studio</span></button>
+<label id="size-control" class="chip" title="Double-click to reset to 100%">
+  Size
+  <input id="size" type="range" min="1" max="1.6" step="0.01" value="1" aria-label="Boob size">
+  <span id="size-value">100%</span>
+</label>
+<div id="boinks" class="tag"><b>0</b>boinks</div>
+<div id="jiggles" class="tag"><b>0</b>jiggles</div>
+<div id="corner">
+<button id="full" class="chip">Full screen</button>
+<button id="rotate" class="chip">Rotate</button>
+<div id="fps" class="chip">-- fps</div>
+</div>
+<div id="zoom">
+<button id="sound" class="chip" aria-label="Sound" aria-pressed="false" title="Turn sound on" hidden>
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
+       stroke-linejoin="round" aria-hidden="true">
+    <path d="M3 9h4l5-4v14l-5-4H3z"/>
+    <path class="mute" d="M16 10l5 5m0-5-5 5"/>
+    <path class="waves" d="M16 9a4.5 4.5 0 0 1 0 6m3-9a9 9 0 0 1 0 12"/>
+  </svg>
+</button>
+<button id="out" class="chip">-</button><button id="in" class="chip">+</button>
+</div>
+<div id="hint">Shake the phone, or drag</div>
+<div id="links">
+<button id="privacy" class="chip">Privacy</button>
+<a id="github" class="chip" href="https://github.com/SlimeCodex/Booboink" target="_blank" rel="noopener noreferrer"
+   aria-label="View Booboink source on GitHub (opens in a new tab)" title="View source on GitHub">GitHub</a>
+</div>
+<dialog id="card">
+<div id="sheet" tabindex="-1" autofocus>
+<h1>Boobies Boink Simulator</h1>
+<p>A jiggle simulator, made as a joke for adults. The figure is fictional: a stylized adult in a bikini, built from
+formulas. It is not based on anyone real.</p>
+<h2>Privacy</h2>
+<p>Motion, touch and counts stay in this tab. Reloading the page resets both counters.</p>
+<p>The simulator loads its files from this site. The GitHub link opens the source in a new tab.</p>
+<form method="dialog"><span>Updated 2026-12-23</span><button class="chip">Close</button></form>
+</div>
+</dialog>
+<script>
+  // A phone or tablet shows no console. If one of the page's own files fails before the figure is there, the
+  // reason goes in the hint line. A file from elsewhere that a blocker stops is not the page failing.
+  addEventListener("error", (event) => {
+    const loading = document.getElementById("loading"), hint = document.getElementById("hint");
+    const from = event.filename || event.target?.src || event.target?.href || "";
+    if (loading.classList.contains("done") || !from.startsWith(location.origin)) return;
+    loading.hidden = true;
+    hint.style.opacity = 1;
+    hint.textContent = `The page did not start (${event.message || "a file did not load"}). `
+      + "Reload it. If that does not help, close the browser fully and open it again.";
+  }, true);
+</script>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

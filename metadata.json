@@ -1,0 +1,6 @@
+{
+  "name": "Booboink: Boobies Boink Simulator",
+  "description": "An interactive 3D browser jiggle physics simulator with WebGL 2, damped springs, and shader looks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
