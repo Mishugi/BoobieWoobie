@@ -1,10 +1,10 @@
-// What moves the springs: the motion sensor (shake and tilt) and fingers dragging.
+// What moves the springs and camera: motion sensor, breast drags, and smooth camera orbit/pan.
 import * as THREE from "three";
 import { drive, getSize, nudge, springs } from "./physics.js";
-import { camera, metresPerPixel } from "./stage.js";
+import { camera, metresPerPixel, orbitBy, panBy, renderer, resetView } from "./stage.js";
 
 const SHAKE_GAIN = 1.5, TILT_GAIN = 0.35, GRAVITY_BLEND = 0.04, GRAVITY = 9.81;
-const DRAG_GAIN = 6.0, GRAB_RADIUS = 0.085;
+const DRAG_GAIN = 6.0, GRAB_RADIUS = 0.085, ORBIT_GAIN = 0.0065;
 // Android reports the reaction to gravity (+9.81 on the axis pointing up); iOS reports the opposite sign.
 const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 
@@ -12,6 +12,13 @@ const IOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
 export const sensor = { raw: 0, good: 0, permission: "not needed", felt: new THREE.Vector3() };
 
 const felt = sensor.felt, gravity = new THREE.Vector3(), point = new THREE.Vector3();
+const camRight = new THREE.Vector3(), camUp = new THREE.Vector3(), pushVec = new THREE.Vector3();
+let orbitMode = false;
+
+export function setOrbitMode(enabled) {
+  orbitMode = Boolean(enabled);
+  renderer.domElement.style.cursor = orbitMode ? "grab" : "";
+}
 
 // ?pull=x,y,z holds a constant acceleration, to check a pose where there is no sensor.
 const pull = new URLSearchParams(location.search).get("pull");
@@ -43,7 +50,8 @@ addEventListener("click", (e) => {
   }
 });
 
-// Each finger holds the breast it landed on, so two fingers move the two sides independently.
+// Each pointer either holds a breast (to jiggle), orbits the camera (background / right-drag / Orbit mode),
+// or pans the view (Shift-drag / middle-drag).
 const held = new Map();
 
 function springAt(x, y) {
@@ -56,17 +64,48 @@ function springAt(x, y) {
   return best;
 }
 
+renderer.domElement.addEventListener("contextmenu", (e) => e.preventDefault());
+renderer.domElement.addEventListener("dblclick", (e) => {
+  if (!springAt(e.clientX, e.clientY) || orbitMode) resetView();
+});
+
 addEventListener("pointerdown", (e) => {
   if (e.target.closest?.("button, a, dialog, input, label, #size-control")) return;
-  held.set(e.pointerId, { spring: springAt(e.clientX, e.clientY), x: e.clientX, y: e.clientY });
+  let mode = "spring", spring = null;
+  if (e.button === 1 || e.shiftKey) {
+    mode = "pan";
+  } else if (e.button === 2 || orbitMode) {
+    mode = "orbit";
+  } else {
+    spring = springAt(e.clientX, e.clientY);
+    if (!spring) mode = "orbit";
+  }
+  held.set(e.pointerId, { mode, spring, x: e.clientX, y: e.clientY });
+  if (mode === "orbit" || mode === "pan") renderer.domElement.style.cursor = "grabbing";
 });
-for (const type of ["pointerup", "pointercancel"]) addEventListener(type, (e) => held.delete(e.pointerId));
+
+for (const type of ["pointerup", "pointercancel"]) {
+  addEventListener(type, (e) => {
+    held.delete(e.pointerId);
+    if (held.size === 0) renderer.domElement.style.cursor = orbitMode ? "grab" : "";
+  });
+}
+
 addEventListener("pointermove", (e) => {
   const grip = held.get(e.pointerId);
   if (!grip) return;
-  if (grip.spring) {
+  const dx = e.clientX - grip.x, dy = e.clientY - grip.y;
+  if (grip.mode === "orbit") {
+    orbitBy(-dx * ORBIT_GAIN, dy * ORBIT_GAIN);
+  } else if (grip.mode === "pan") {
+    panBy(-dx * metresPerPixel, dy * metresPerPixel);
+  } else if (grip.spring) {
     const gain = metresPerPixel * DRAG_GAIN;
-    nudge(grip.spring, (e.clientX - grip.x) * gain, (grip.y - e.clientY) * gain);
+    // Project screen drag onto camera's world right & up axes so dragging works from side/angled views too.
+    camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+    camUp.setFromMatrixColumn(camera.matrixWorld, 1);
+    pushVec.copy(camRight).multiplyScalar(dx * gain).addScaledVector(camUp, -dy * gain);
+    nudge(grip.spring, pushVec.x, pushVec.y, pushVec.z);
   }
   grip.x = e.clientX;
   grip.y = e.clientY;

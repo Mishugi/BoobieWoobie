@@ -2,10 +2,12 @@
 import * as THREE from "three";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
-export const CHRISTMAS = true;
-const TARGET = new THREE.Vector3(0, 0.012, 0.09), CAMERA_RAISE = 0.02, FIT_W = 0.35, FIT_H = 0.25, FOV = 18;
+export const CHRISTMAS = false;
+const TARGET = new THREE.Vector3(0, 0.012, 0.105), CAMERA_RAISE = 0.02, FIT_W = 0.35, FIT_H = 0.25, FOV = 18;
 export const FADE_W = 0.315;
 const FADE_H = 0.143, ZOOM_MIN = 0.45, ZOOM_MAX = 3, ZOOM_EASE = 10;
+const YAW_LIMIT = THREE.MathUtils.degToRad(78), PITCH_MIN = THREE.MathUtils.degToRad(-35), PITCH_MAX = THREE.MathUtils.degToRad(42);
+const PAN_LIMIT = 0.14, ORBIT_EASE = 12;
 const SENSOR_WIDTH = 320;
 const KEY = { color: CHRISTMAS ? 0xffead8 : 0xfff2ea, intensity: 3.0, from: [-1.3, 1.15, 0.98] };
 const FILL = { color: 0xdee8ff, intensity: 0.38, from: [0.9, 0.28, 1.0] };
@@ -91,24 +93,51 @@ export let metresPerPixel = 0.001;
 // ellipse, in pixels of the canvas.
 export const fade = { value: new THREE.Vector4() };
 let zoom = 1, zoomGoal = 1, sizeScale = 1;
+let yaw = 0, yawGoal = 0, pitch = 0, pitchGoal = 0;
+const pan = new THREE.Vector3(), panGoal = new THREE.Vector3();
+const lookTarget = new THREE.Vector3(), targetProj = new THREE.Vector3();
+const panRight = new THREE.Vector3(), panUp = new THREE.Vector3();
+let viewChanged = () => {};
 
-// The camera stays put and the lens narrows to zoom, so the perspective does not distort up close.
+export function onViewChange(fn) {
+  viewChanged = fn;
+}
+
+export function isViewMoved() {
+  return Math.abs(yawGoal) > 1e-3 || Math.abs(pitchGoal) > 1e-3 || panGoal.lengthSq() > 1e-8;
+}
+
+// The camera orbits smoothly around the bust and narrows the lens to zoom, so perspective stays natural.
 function frame() {
   const h = innerHeight, wide = Math.tan(THREE.MathUtils.degToRad(FOV / 2)), t = wide / zoom;
   camera.aspect = innerWidth / h;
   const d = Math.max(FIT_H / 2 / wide, FIT_W / 2 / (wide * camera.aspect));
   camera.fov = THREE.MathUtils.radToDeg(2 * Math.atan(t));
-  camera.position.set(TARGET.x, TARGET.y + CAMERA_RAISE, TARGET.z + d);
-  camera.lookAt(TARGET);
+  const elev = pitch + Math.atan2(CAMERA_RAISE, d);
+  const cosE = Math.cos(elev);
+  lookTarget.copy(TARGET).add(pan);
+  camera.position.set(
+    lookTarget.x + d * cosE * Math.sin(yaw),
+    lookTarget.y + d * Math.sin(elev),
+    lookTarget.z + d * cosE * Math.cos(yaw),
+  );
+  camera.lookAt(lookTarget);
   camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
   metresPerPixel = 2 * d * t / h;
-  const reach = renderer.getPixelRatio() / metresPerPixel;
+  const dpr = renderer.getPixelRatio();
+  const reach = dpr / metresPerPixel;
   const dSize = Math.max(0, sizeScale - 1);
   const fadeW = FADE_W * (1 + dSize * 0.75);
   const fadeH = FADE_H * (1 + dSize * 1.15);
   const shiftY = dSize * 0.032 * reach;
-  fade.value.set(innerWidth * renderer.getPixelRatio() / 2, h * renderer.getPixelRatio() / 2 - shiftY,
-                 fadeW * reach, fadeH * reach);
+  targetProj.copy(TARGET).project(camera);
+  fade.value.set(
+    (targetProj.x * 0.5 + 0.5) * innerWidth * dpr,
+    (targetProj.y * 0.5 + 0.5) * h * dpr - shiftY,
+    fadeW * reach,
+    fadeH * reach,
+  );
 }
 
 function resize() {
@@ -127,8 +156,37 @@ export function zoomBy(factor) {
   zoomGoal = THREE.MathUtils.clamp(zoomGoal * factor, ZOOM_MIN, ZOOM_MAX);
 }
 
+export function orbitBy(dYaw, dPitch) {
+  yawGoal = THREE.MathUtils.clamp(yawGoal + dYaw, -YAW_LIMIT, YAW_LIMIT);
+  pitchGoal = THREE.MathUtils.clamp(pitchGoal + dPitch, PITCH_MIN, PITCH_MAX);
+  viewChanged(isViewMoved());
+}
+
+export function panBy(dx, dy) {
+  panRight.setFromMatrixColumn(camera.matrixWorld, 0);
+  panUp.setFromMatrixColumn(camera.matrixWorld, 1);
+  panGoal.addScaledVector(panRight, dx).addScaledVector(panUp, dy).clampScalar(-PAN_LIMIT, PAN_LIMIT);
+  viewChanged(isViewMoved());
+}
+
+export function resetView() {
+  yawGoal = 0;
+  pitchGoal = 0;
+  panGoal.set(0, 0, 0);
+  viewChanged(false);
+}
+
 export function easeZoom(dt) {
-  if (Math.abs(zoomGoal - zoom) <= 1e-4) return;
-  zoom += (zoomGoal - zoom) * Math.min(1, dt * ZOOM_EASE);
+  const moving = Math.abs(zoomGoal - zoom) > 1e-4
+    || Math.abs(yawGoal - yaw) > 1e-4
+    || Math.abs(pitchGoal - pitch) > 1e-4
+    || pan.distanceToSquared(panGoal) > 1e-9;
+  if (!moving) return;
+  zoom = THREE.MathUtils.damp(zoom, zoomGoal, ZOOM_EASE, dt);
+  yaw = THREE.MathUtils.damp(yaw, yawGoal, ORBIT_EASE, dt);
+  pitch = THREE.MathUtils.damp(pitch, pitchGoal, ORBIT_EASE, dt);
+  pan.x = THREE.MathUtils.damp(pan.x, panGoal.x, ORBIT_EASE, dt);
+  pan.y = THREE.MathUtils.damp(pan.y, panGoal.y, ORBIT_EASE, dt);
+  pan.z = THREE.MathUtils.damp(pan.z, panGoal.z, ORBIT_EASE, dt);
   frame();
 }

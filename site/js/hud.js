@@ -1,8 +1,8 @@
 // The chips, the hint line and the loading bar: frame counter, zoom and full screen buttons, privacy card,
 // ?debug sensor readout.
-import { sensor } from "./input.js";
-import { setSize } from "./physics.js";
-import { LITE, OFF, lowerQuality, quality, qualityPinned, renderer, setFadeScale, zoomBy } from "./stage.js";
+import { sensor, setOrbitMode } from "./input.js";
+import { setJiggle, setSize } from "./physics.js";
+import { LITE, OFF, lowerQuality, onViewChange, quality, qualityPinned, renderer, resetView, setFadeScale, zoomBy } from "./stage.js";
 
 const ZOOM_STEP = 1.3, WHEEL_GAIN = 0.001, NO_SENSOR_AFTER_MS = 4000;
 // Under SLOW_FPS for SLOW_SECONDS in a row, the quality drops a level; under CRAWL_FPS, to the lowest at once.
@@ -69,19 +69,43 @@ if (sizeSlider && sizeValue) {
   });
 }
 
+const jiggleSlider = document.getElementById("jiggle");
+const jiggleValue = document.getElementById("jiggle-value");
+const jiggleControl = document.getElementById("jiggle-control");
+if (jiggleSlider && jiggleValue) {
+  const applyJiggle = (value) => {
+    const level = Number(value);
+    setJiggle(level);
+    jiggleValue.textContent = `${Math.round(level * 100)}%`;
+  };
+  jiggleSlider.addEventListener("input", (e) => applyJiggle(e.target.value));
+  jiggleControl?.addEventListener("dblclick", () => {
+    jiggleSlider.value = "1";
+    applyJiggle(1);
+  });
+}
+
+const orbitBtn = document.getElementById("orbit");
+const resetBtn = document.getElementById("reset-view");
+if (orbitBtn) {
+  orbitBtn.addEventListener("click", () => {
+    const next = orbitBtn.getAttribute("aria-pressed") !== "true";
+    orbitBtn.setAttribute("aria-pressed", String(next));
+    setOrbitMode(next);
+  });
+}
+if (resetBtn) {
+  resetBtn.addEventListener("click", () => resetView());
+  onViewChange((moved) => { resetBtn.hidden = !moved; });
+}
+
 addEventListener("pointerdown", (e) => {
   if (!DEBUG && !e.target.closest?.("button, a, input, label, #size-control")) hint.style.opacity = 0;
 });
 
-// Starts the page again as ?lite. Reports false when the quality is held, so that it cannot reload for ever.
-function goLite(why) {
-  if (qualityPinned) return false;
-  hint.style.opacity = 1;
-  hint.textContent = why;
-  const lighter = new URLSearchParams(location.search);
-  lighter.set("lite", "");
-  setTimeout(() => location.replace(`?${lighter}`), RELOAD_AFTER_MS);
-  return true;
+// Avoid auto-reloading the page on slow frames so the preview proxy is never hit with reload bursts.
+function goLite() {
+  return false;
 }
 
 // Safari drops a page's graphics when the scene is too much for it, and the figure is gone for good while the

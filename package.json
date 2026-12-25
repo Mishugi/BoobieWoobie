@@ -4,10 +4,10 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
-    "dev": "node server.ts",
+    "dev": "node scripts/build.mjs && node server.ts",
     "start": "node server.ts",
-    "build": "node -e \"import('node:fs').then(fs => { fs.rmSync('dist', { recursive: true, force: true }); fs.cpSync('site', 'dist', { recursive: true }); })\"",
-    "preview": "node server.ts",
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/build.mjs && node server.ts",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit"
   },
@@ -15,12 +15,13 @@
     "@google/genai": "^2.4.0",
     "@tailwindcss/vite": "^4.3.3",
     "@vitejs/plugin-react": "^6.1.1",
+    "dotenv": "^17.2.3",
+    "express": "^4.21.2",
     "lucide-react": "^0.546.0",
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
-    "vite": "^8.3.0",
-    "express": "^4.21.2",
-    "dotenv": "^17.2.3"
+    "three": "0.170.0",
+    "vite": "^8.3.0"
   },
   "devDependencies": {
     "@types/node": "^22.14.0",

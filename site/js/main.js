@@ -8,11 +8,15 @@ import { advance, attach, onBoink, onJiggle } from "./physics.js";
 import { CHRISTMAS, camera, easeZoom, renderer, scene } from "./stage.js";
 import { dress, ornaments, swingBell } from "./christmas.js";
 import { playBoink, ringBell } from "./sound.js";
+import { sculptBreasts } from "./sculpt.js";
+import { applyStraplessTop } from "./top.js";
 
 const MODEL = "booboink.glb", MAX_FRAME_S = 0.05, HAPTIC_MS = 12;
 let modes;
 
 new GLTFLoader().load(MODEL, (gltf) => {
+  sculptBreasts(gltf.scene);
+  applyStraplessTop(gltf.scene);
   gltf.scene.traverse((ob) => {
     if (!ob.isMesh) return;
     ob.material = materialFor(ob);

@@ -4,7 +4,7 @@ import { CHRISTMAS, OFF, fade } from "./stage.js";
 
 const LOOK = {
   skin: { color: 0xa56a55, roughness: 0.5, sheen: 0.22, sheenColor: 0xffc6a7, sheenRoughness: 0.62 },
-  fabric: { name: "fabric", color: 0xa00821, roughness: 0.61, sheen: 0.68, sheenColor: 0xff7686, sheenRoughness: 0.56 },
+  fabric: { name: "fabric", color: 0x6f4a32, roughness: 0.58, sheen: 0.72, sheenColor: 0xd6b08c, sheenRoughness: 0.52 },
   velvet: { name: "fabric", color: 0x8c0019, roughness: 0.76, sheen: 1, sheenColor: 0xff7986, sheenRoughness: 0.47 },
 };
 // The side bands run behind the mass, so they get almost no lift, or they would show through it.
@@ -79,7 +79,7 @@ vec2 fibre = texture2D(uNoise, uv * vec2(8.0, 3.5)).rg - 0.5;
 float wale = dot(uv, vec2(6400.0, 420.0));
 float rib = cos(wale + fibre.g) * (1.0 - smoothstep(1.3, 2.9, fwidth(wale)));
 diffuseColor.rgb *= 1.0 - 0.11 * hem - 0.22 * seam + 0.025 * rib + 0.22 * fibre.r;
-diffuseColor.rgb += vec3(0.16, 0.018, 0.024) * thread;
+diffuseColor.rgb += vec3(0.26, 0.20, 0.14) * thread;
 float groove = 1.0 - smoothstep(0.00015, 0.00085, abs(edge - 0.0053));
 float clothHeight = 0.000028 * fibre.g - 0.000105 * groove;
 float strength = 1.0 - smoothstep(0.0006, 0.0018, aa);`;

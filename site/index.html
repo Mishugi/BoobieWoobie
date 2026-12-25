@@ -39,18 +39,21 @@
   #name { position: fixed; top: 0.75rem; left: 0.75rem; pointer-events: none; }
   #look { position: fixed; top: 3.125rem; left: 0.75rem; }
   #look:disabled { visibility: hidden; }
-  #size-control { position: fixed; top: 5.5rem; left: 0.75rem; display: flex; align-items: center; gap: 0.5rem;
-                  touch-action: pan-x; user-select: none; }
-  #size-control span { font-variant-numeric: tabular-nums; min-width: 2.5rem; text-align: right; color: #e6dcea; }
-  #size { width: 5.5rem; height: 1.125rem; margin: 0; appearance: none; -webkit-appearance: none; background: transparent;
-          cursor: pointer; touch-action: pan-x; }
-  #size::-webkit-slider-runnable-track { height: 0.25rem; border-radius: 999px; background: #ffffff33; }
-  #size::-webkit-slider-thumb { -webkit-appearance: none; width: 0.875rem; height: 0.875rem; margin-top: -0.3125rem;
-                                border-radius: 999px; border: 0; background: #f0c4d4;
-                                box-shadow: 0 1px 4px #180b1488; }
-  #size::-moz-range-track { height: 0.25rem; border-radius: 999px; background: #ffffff33; }
-  #size::-moz-range-thumb { width: 0.875rem; height: 0.875rem; border-radius: 999px; border: 0; background: #f0c4d4;
-                            box-shadow: 0 1px 4px #180b1488; }
+  .slider-chip { position: fixed; left: 0.75rem; display: flex; align-items: center; gap: 0.5rem;
+                 touch-action: pan-x; user-select: none; }
+  .slider-chip .slider-label { min-width: 2.35rem; }
+  .slider-chip .slider-val { font-variant-numeric: tabular-nums; min-width: 2.5rem; text-align: right; color: #e6dcea; }
+  #size-control { top: 5.5rem; }
+  #jiggle-control { top: 7.875rem; }
+  .slider-chip input[type="range"] { width: 5.5rem; height: 1.125rem; margin: 0; appearance: none;
+                                     -webkit-appearance: none; background: transparent; cursor: pointer; touch-action: pan-x; }
+  .slider-chip input[type="range"]::-webkit-slider-runnable-track { height: 0.25rem; border-radius: 999px; background: #ffffff33; }
+  .slider-chip input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 0.875rem; height: 0.875rem;
+                                                           margin-top: -0.3125rem; border-radius: 999px; border: 0;
+                                                           background: #f0c4d4; box-shadow: 0 1px 4px #180b1488; }
+  .slider-chip input[type="range"]::-moz-range-track { height: 0.25rem; border-radius: 999px; background: #ffffff33; }
+  .slider-chip input[type="range"]::-moz-range-thumb { width: 0.875rem; height: 0.875rem; border-radius: 999px; border: 0;
+                                                       background: #f0c4d4; box-shadow: 0 1px 4px #180b1488; }
   /* The counters: tabs of the card's glass that stick out of the right edge, wider than they show so they can
      pop out further when their number rises. */
   .tag { position: fixed; right: -0.75rem; padding: 0.5625rem 1.75rem 0.5625rem 1rem; border: 1px solid #ffffff2e;
@@ -81,27 +84,30 @@
   #sheet a { color: #f0c4d4; }
   #sheet form { display: flex; justify-content: space-between; align-items: center; margin: 0.75rem 0 0;
                 color: #a99bb8; font-size: 0.8125rem; }
-  #zoom { position: fixed; right: 0.75rem; bottom: 0.75rem; display: flex; gap: 0.5rem; }
-  #zoom .chip { width: 2.5rem; font-size: 1.125rem; line-height: 1; padding: 0.5rem 0; }
+  #zoom { position: fixed; right: 0.75rem; bottom: 0.75rem; display: flex; align-items: center; gap: 0.5rem; }
+  #zoom .chip { width: 2.5rem; font-size: 1.125rem; line-height: 1; padding: 0.5rem 0; cursor: pointer; }
+  #zoom #orbit, #zoom #reset-view { width: auto; padding: 0.5rem 0.75rem; font-size: 0.8125rem; }
+  #zoom #orbit[aria-pressed="true"] { background: #f0c4d438; color: #f6e7ee; box-shadow: inset 0 0 0 1px #f0c4d480; }
   #sound svg { display: block; width: 1.125rem; height: 1.125rem; margin: auto; }
   #sound[aria-pressed="false"] .waves, #sound[aria-pressed="true"] .mute { display: none; }
   /* Rotate takes the place of Full screen: a page can only turn itself while it is full screen. */
   :fullscreen #full, #rotate { display: none; }
   :fullscreen #rotate:not([hidden]) { display: inline-block; }
 </style>
-<script type="importmap">
-{ "imports": { "three": "./vendor/three/build/three.module.js",
-               "three/addons/": "./vendor/three/examples/jsm/" } }
-</script>
 </head>
 <body>
 <div id="loading"><div></div></div>
 <div id="name" class="chip">Boobies Boink Simulator</div>
 <button id="look" class="chip" disabled><span aria-live="polite">Studio</span></button>
-<label id="size-control" class="chip" title="Double-click to reset to 100%">
-  Size
+<label id="size-control" class="chip slider-chip" title="Double-click to reset to 100%">
+  <span class="slider-label">Size</span>
   <input id="size" type="range" min="1" max="1.6" step="0.01" value="1" aria-label="Boob size">
-  <span id="size-value">100%</span>
+  <span id="size-value" class="slider-val">100%</span>
+</label>
+<label id="jiggle-control" class="chip slider-chip" title="Double-click to reset to 100%">
+  <span class="slider-label">Jiggle</span>
+  <input id="jiggle" type="range" min="1" max="2" step="0.01" value="1" aria-label="Jiggle softness">
+  <span id="jiggle-value" class="slider-val">100%</span>
 </label>
 <div id="boinks" class="tag"><b>0</b>boinks</div>
 <div id="jiggles" class="tag"><b>0</b>jiggles</div>
@@ -111,6 +117,8 @@
 <div id="fps" class="chip">-- fps</div>
 </div>
 <div id="zoom">
+<button id="reset-view" class="chip" title="Reset camera to front view" hidden>Reset</button>
+<button id="orbit" class="chip" aria-pressed="false" title="Toggle camera orbit mode (or drag background / right-drag)">Orbit</button>
 <button id="sound" class="chip" aria-label="Sound" aria-pressed="false" title="Turn sound on" hidden>
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"
        stroke-linejoin="round" aria-hidden="true">
@@ -121,7 +129,7 @@
 </button>
 <button id="out" class="chip">-</button><button id="in" class="chip">+</button>
 </div>
-<div id="hint">Shake the phone, or drag</div>
+<div id="hint">Drag breasts to jiggle, drag background to orbit</div>
 <div id="links">
 <button id="privacy" class="chip">Privacy</button>
 <a id="github" class="chip" href="https://github.com/SlimeCodex/Booboink" target="_blank" rel="noopener noreferrer"
@@ -151,6 +159,6 @@ formulas. It is not based on anyone real.</p>
       + "Reload it. If that does not help, close the browser fully and open it again.";
   }, true);
 </script>
-<script type="module" src="js/main.js"></script>
+<script type="module" src="bundle.js"></script>
 </body>
 </html>
